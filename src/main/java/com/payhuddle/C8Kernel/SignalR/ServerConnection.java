@@ -118,11 +118,23 @@ public class ServerConnection extends WebSocketServer {
             return;
         }
 
-        // Store the connection and create response queue
-        clients.put(clientId, conn);
-        responseQueues.put(clientId, new LinkedBlockingQueue<>());
+        synchronized (LOCK) {
+            // Check if a connection already exists for this registerID
+            WebSocket existingConn = clients.get(clientId);
+            if (existingConn != null && existingConn.isOpen()) {
+                System.out.println("Closing existing connection for registerID: " + clientId + " to allow reconnection");
+                existingConn.close(1000, "New connection established with same registerID");
+                // Clean up the old connection immediately
+                clients.remove(clientId);
+                responseQueues.remove(clientId);
+            }
 
-        System.out.println("Client successfully connected with ID: " + clientId);
+            // Store the new connection and create response queue
+            clients.put(clientId, conn);
+            responseQueues.put(clientId, new LinkedBlockingQueue<>());
+
+            System.out.println("Client successfully connected with ID: " + clientId);
+        }
     }
 
     /**
@@ -135,17 +147,17 @@ public class ServerConnection extends WebSocketServer {
      */
     @Override
     public void onClose(WebSocket conn, int code, String reason, boolean remote) {
-//        synchronized (LOCK) {
-//            // Find the client ID associated with this connection
-//            String clientId = clients.entrySet().stream().filter(entry -> entry.getValue() == conn).map(Map.Entry::getKey).findFirst().orElse(null);
-//
-//            if (clientId != null) {
-//                // Clean up resources
-//                clients.remove(clientId);
-//                responseQueues.remove(clientId);
-//                System.out.println("Client disconnected: " + clientId);
-//            }
-//        }
+        synchronized (LOCK) {
+            // Find the client ID associated with this connection
+            String clientId = clients.entrySet().stream().filter(entry -> entry.getValue() == conn).map(Map.Entry::getKey).findFirst().orElse(null);
+
+            if (clientId != null) {
+                // Clean up resources
+                clients.remove(clientId);
+                responseQueues.remove(clientId);
+                System.out.println("Client disconnected: " + clientId + " (Code: " + code + ", Reason: " + reason + ")");
+            }
+        }
     }
 
     /**
