@@ -317,15 +317,21 @@ public class ServerConnection extends WebSocketServer {
             sendJsonRequest(clientID, "OUT", requestMap);
             if (data[0] != StatusConstants.ONLINE_REQUIRED) {
                 System.out.println("Signal is 0A, keeping connection open for: " + clientID);
+                // Capture the current connection reference to avoid closing a new connection
+                final WebSocket currentConnection = clients.get(clientID);
+
                 // Schedule connection closure after a delay
                 scheduler.schedule(() -> {
                     synchronized (LOCK) {
                         WebSocket client = clients.get(clientID);
 
-                        if (client != null && client.isOpen()) {
+                        // Only close if it's the SAME connection object that sent the signal
+                        if (client != null && client.isOpen() && client == currentConnection) {
                             client.close(1000, "Transaction completed");
                             clients.remove(clientID);
                             System.out.println("Connection closed for terminal: " + clientID);
+                        } else if (client != currentConnection) {
+                            System.out.println("Skipping scheduled closure for " + clientID + " - new connection detected");
                         }
                     }
                 }, CONNECTION_CLOSE_TIMEOUT, TimeUnit.MILLISECONDS);
