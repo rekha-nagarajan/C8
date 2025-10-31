@@ -1,0 +1,4 @@
+Manifest-Version: 1.0
+Main-Class: com.payhuddle.KernelApplication
+Class-Path: lib/HALFunction-1.0.SNAPSHOT.jar
+
